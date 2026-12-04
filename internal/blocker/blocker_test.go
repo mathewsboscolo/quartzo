@@ -110,3 +110,12 @@ func TestApplyHostsRemovesLegacyAndDuplicateBlocks(t *testing.T) {
 		t.Fatalf("blocks not removed:\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestParseProcsHandlesLongLines(t *testing.T) {
+	long := "/Applications/" + strings.Repeat("x", 200_000) + ".app/Contents/MacOS/x"
+	out := "  1 /sbin/launchd\n42 " + long + "\nnot-a-pid /bin/sh\n 7 /Applications/Slack.app/Contents/MacOS/Slack"
+	procs := parseProcs(out)
+	if len(procs) != 3 || procs[1].PID != 42 || procs[1].Path != long || procs[2].PID != 7 {
+		t.Fatalf("unexpected procs: %d entries", len(procs))
+	}
+}

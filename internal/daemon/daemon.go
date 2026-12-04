@@ -74,6 +74,7 @@ type Daemon struct {
 	lastBlocked   string
 	lastBlockedAt time.Time
 	browsersReset bool
+	lastProcErr   string
 
 	pending        string
 	pendingAt      time.Time
@@ -160,13 +161,27 @@ func (d *Daemon) enforce() {
 		sites, apps = d.cfg.Sites, d.cfg.Apps
 	}
 	d.applyHosts(sites)
-	if hits := d.killer.Run(apps); len(hits) > 0 {
+	hits, err := d.killer.Run(apps)
+	if msg := errString(err); msg != d.lastProcErr {
+		d.lastProcErr = msg
+		if err != nil {
+			log.Printf("listing processes: %v", err)
+		}
+	}
+	if len(hits) > 0 {
 		log.Printf("blocked apps: %v", hits)
 		d.lastBlocked = hits[0]
 		d.lastBlockedAt = now
 		d.sess.Blocks += len(hits)
 		d.saveSession()
 	}
+}
+
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func (d *Daemon) startScheduled(now time.Time) {

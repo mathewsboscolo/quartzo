@@ -1,8 +1,6 @@
 package blocker
 
 import (
-	"bufio"
-	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,10 +19,13 @@ func ListProcs() ([]Proc, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseProcs(string(out)), nil
+}
+
+func parseProcs(out string) []Proc {
 	var procs []Proc
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
 		pidStr, path, ok := strings.Cut(line, " ")
 		if !ok {
 			continue
@@ -35,7 +36,7 @@ func ListProcs() ([]Proc, error) {
 		}
 		procs = append(procs, Proc{PID: pid, Path: strings.TrimSpace(path)})
 	}
-	return procs, sc.Err()
+	return procs
 }
 
 func MatchApp(path string, rules []string) (string, bool) {
@@ -62,14 +63,14 @@ type Killer struct {
 
 func NewKiller() *Killer { return &Killer{termed: map[int]bool{}} }
 
-func (k *Killer) Run(rules []string) []string {
+func (k *Killer) Run(rules []string) ([]string, error) {
 	if len(rules) == 0 {
 		k.termed = map[int]bool{}
-		return nil
+		return nil, nil
 	}
 	procs, err := ListProcs()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	self := os.Getpid()
 	alive := map[int]bool{}
@@ -96,5 +97,5 @@ func (k *Killer) Run(rules []string) []string {
 		}
 	}
 	k.termed = alive
-	return hits
+	return hits, nil
 }
