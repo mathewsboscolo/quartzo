@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,5 +117,37 @@ func TestScheduleStartsOnceAndRespectsStop(t *testing.T) {
 	must(t, d.handle(ipc.Request{Cmd: "schedule_remove", Value: id}))
 	if len(d.cfg.Schedules) != 0 {
 		t.Error("remove should delete it")
+	}
+}
+
+func TestCorruptSessionIsRestoredFromBackup(t *testing.T) {
+	d := newTestDaemon(t)
+	must(t, d.handle(ipc.Request{Cmd: "start", Minutes: 30, Mode: "deep", Name: "Thesis"}))
+	path := d.sessionPath()
+	must(t, os.WriteFile(path, []byte(`{"active": tru`), 0o644))
+
+	sess, ok := loadState[session](path)
+	if !ok || !sess.Active || sess.Mode != config.ModeDeep || sess.Name != "Thesis" {
+		t.Fatalf("deep session should come back from the backup, got %+v ok=%v", sess, ok)
+	}
+	kept, _ := filepath.Glob(path + ".corrupt-*")
+	if len(kept) != 1 {
+		t.Errorf("the corrupt file should be kept aside, found %v", kept)
+	}
+}
+
+func TestCorruptSessionWithoutBackupStartsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "session.json")
+	must(t, os.WriteFile(path, []byte("garbage"), 0o644))
+	must(t, os.WriteFile(backupPath(path), []byte("garbage"), 0o644))
+
+	sess, ok := loadState[session](path)
+	if ok || sess.Active {
+		t.Errorf("expected an empty session, got %+v ok=%v", sess, ok)
+	}
+	kept, _ := filepath.Glob(filepath.Join(dir, "*.corrupt-*"))
+	if len(kept) != 2 {
+		t.Errorf("both unreadable files should be kept aside, found %v", kept)
 	}
 }

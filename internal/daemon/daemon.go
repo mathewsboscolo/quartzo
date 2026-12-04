@@ -88,18 +88,14 @@ func Run(opts Options) error {
 		return err
 	}
 	d.cfg = cfg
-	if b, err := os.ReadFile(d.sessionPath()); err == nil {
-		_ = json.Unmarshal(b, &d.sess)
-	}
+	d.sess, _ = loadState[session](d.sessionPath())
 	if d.sess.Active && d.sess.Mode == "" {
 		d.sess.Mode = config.ModeNormal
 		if d.sess.Hard {
 			d.sess.Mode = config.ModeDeep
 		}
 	}
-	if b, err := os.ReadFile(d.historyPath()); err == nil {
-		_ = json.Unmarshal(b, &d.history)
-	}
+	d.history, _ = loadState[[]historyEntry](d.historyPath())
 
 	_ = os.Remove(opts.SocketPath)
 	ln, err := net.Listen("unix", opts.SocketPath)
@@ -227,8 +223,7 @@ func (d *Daemon) endSession(completed bool, at time.Time) {
 	if len(d.history) > maxHistory {
 		d.history = slices.Clone(d.history[len(d.history)-maxHistory:])
 	}
-	b, _ := json.Marshal(d.history)
-	if err := config.WriteFileAtomic(d.historyPath(), b, 0o644); err != nil {
+	if err := saveState(d.historyPath(), d.history); err != nil {
 		log.Printf("error saving history: %v", err)
 	}
 	d.sess = session{}
@@ -259,10 +254,69 @@ func (d *Daemon) applyHosts(sites []string) {
 }
 
 func (d *Daemon) saveSession() {
-	b, _ := json.Marshal(d.sess)
-	if err := config.WriteFileAtomic(d.sessionPath(), b, 0o644); err != nil {
+	if err := saveState(d.sessionPath(), d.sess); err != nil {
 		log.Printf("error saving session: %v", err)
 	}
+}
+
+func backupPath(path string) string { return path + ".bak" }
+
+func saveState(path string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	if err := config.WriteFileAtomic(path, b, 0o644); err != nil {
+		return err
+	}
+	return config.WriteFileAtomic(backupPath(path), b, 0o644)
+}
+
+func loadState[T any](path string) (T, bool) {
+	v, err := readJSON[T](path)
+	if err == nil {
+		return v, true
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		log.Printf("%s is unreadable: %v", path, err)
+		preserve(path)
+	}
+	bak, berr := readJSON[T](backupPath(path))
+	if berr == nil {
+		log.Printf("restored %s from its backup", path)
+		return bak, true
+	}
+	if !errors.Is(berr, os.ErrNotExist) {
+		log.Printf("%s is unreadable: %v", backupPath(path), berr)
+		preserve(backupPath(path))
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		log.Printf("no usable copy of %s, starting empty", path)
+	}
+	var zero T
+	return zero, false
+}
+
+func readJSON[T any](path string) (T, error) {
+	var v T
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return v, err
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		var zero T
+		return zero, err
+	}
+	return v, nil
+}
+
+func preserve(path string) {
+	dst := fmt.Sprintf("%s.corrupt-%s", path, time.Now().Format("20060102-150405"))
+	if err := os.Rename(path, dst); err != nil {
+		log.Printf("could not keep a copy of %s: %v", path, err)
+		return
+	}
+	log.Printf("kept the unreadable file as %s", dst)
 }
 
 func (d *Daemon) serve(ln net.Listener) {
