@@ -48,14 +48,21 @@ func TestApplyHostsFollowsSymlink(t *testing.T) {
 }
 
 func TestMatchApp(t *testing.T) {
-	rules := []string{"Slack", "/Applications/Discord.app"}
+	rules := []string{"Slack", "/Applications/Discord.app", "WhatsApp", "Messages"}
 	cases := map[string]bool{
 		"/Applications/Slack.app/Contents/MacOS/Slack":                                             true,
 		"/Applications/Slack.app/Contents/Frameworks/Slack Helper.app/Contents/MacOS/Slack Helper": true,
 		"/Applications/Discord.app/Contents/MacOS/Discord":                                         true,
+		"/Applications/Discord.app/Contents/PlugIns/Widget.appex/Contents/MacOS/Widget":            false,
 		"/Applications/Slacker.app/Contents/MacOS/Slacker":                                         false,
 		"/System/Applications/Mail.app/Contents/MacOS/Mail":                                        false,
-		"/usr/local/bin/slack":                                                                     true,
+		"/usr/local/bin/slack":                               true,
+		"/Applications/WhatsApp.app/Contents/MacOS/WhatsApp": true,
+		"/Applications/WhatsApp.app/Contents/PlugIns/ServiceExtension.appex/Contents/MacOS/ServiceExtension":          false,
+		"/System/Applications/Messages.app/Contents/MacOS/Messages":                                                   true,
+		"/System/Applications/Messages.app/Contents/Extensions/MessagesActionExtension.appex/Contents/MacOS/Messages": false,
+		"/Applications/Slack.app/Contents/Library/LoginItems/Slack Login.app/Contents/MacOS/Slack Login":              false,
+		"/Applications/Slack.app/Contents/XPCServices/Updater.xpc/Contents/MacOS/Updater":                             false,
 	}
 	for path, want := range cases {
 		if _, got := MatchApp(path, rules); got != want {

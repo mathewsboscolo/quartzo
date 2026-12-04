@@ -43,18 +43,30 @@ func MatchApp(path string, rules []string) (string, bool) {
 	lower := strings.ToLower(path)
 	base := strings.ToLower(filepath.Base(path))
 	for _, r := range rules {
-		lr := strings.ToLower(r)
+		lr := strings.TrimSuffix(strings.ToLower(r), "/")
 		if strings.HasPrefix(lr, "/") {
-			if strings.HasPrefix(lower, lr) {
+			if strings.HasSuffix(lr, ".app") {
+				if strings.HasPrefix(lower, lr+"/") && isAppProcess(lower[len(lr)+1:]) {
+					return r, true
+				}
+			} else if strings.HasPrefix(lower, lr) {
 				return r, true
 			}
 			continue
 		}
-		if strings.Contains(lower, "/"+lr+".app/") || base == lr {
+		if base == lr && !strings.Contains(lower, ".app/") {
+			return r, true
+		}
+		bundle := "/" + lr + ".app/"
+		if i := strings.Index(lower, bundle); i >= 0 && isAppProcess(lower[i+len(bundle):]) {
 			return r, true
 		}
 	}
 	return "", false
+}
+
+func isAppProcess(inBundle string) bool {
+	return strings.HasPrefix(inBundle, "contents/macos/") || strings.HasPrefix(inBundle, "contents/frameworks/")
 }
 
 type Killer struct {
