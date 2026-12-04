@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blocked · Quartzo</title>
+<style>
+  :root { --bg: #0b0c12; --text: #eef0f6; --muted: #8b90a0; --teal: #5ee6d0; --violet: #a78bfa; --pink: #f0a6ca; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(640px 460px at 50% 22%, rgba(167,139,250,0.20), transparent 70%),
+      radial-gradient(620px 420px at 15% 110%, rgba(94,230,208,0.10), transparent 70%),
+      radial-gradient(560px 420px at 95% 105%, rgba(240,166,202,0.08), transparent 70%),
+      var(--bg);
+    display: grid; place-items: center; text-align: center; padding: 40px 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 520px; width: 100%; }
+  .mark { display: block; width: 104px; height: 104px; margin: 0 auto 30px; filter: drop-shadow(0 0 28px rgba(167,139,250,0.55)); animation: breathe 5s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.04); } }
+  .site {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); color: var(--muted); font-size: 13px;
+  }
+  .site img { width: 18px; height: 18px; border-radius: 5px; display: none; }
+  .site img.ok { display: block; }
+  .site:not(:has(img.ok)) { padding-left: 12px; }
+  h1 { font-size: 30px; font-weight: 650; letter-spacing: -0.3px; margin: 18px 0 6px; }
+  .sub { color: var(--muted); }
+  .time { font-size: 64px; font-weight: 200; font-variant-numeric: tabular-nums; letter-spacing: 1px; margin: 26px 0 2px; }
+  .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,0.07); overflow: hidden; margin: 14px auto 0; max-width: 320px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--violet), var(--pink)); transition: width 1s linear; }
+  blockquote { color: #c9cbd6; font-style: italic; margin: 36px auto 0; max-width: 420px; }
+  blockquote span { display: block; color: var(--muted); font-style: normal; font-size: 12.5px; margin-top: 6px; }
+  .done { display: none; }
+  .free .running { display: none; }
+  .free .done { display: block; }
+  a.btn {
+    display: inline-block; margin-top: 26px; padding: 12px 26px; border-radius: 12px; text-decoration: none; font-weight: 650;
+    color: #0b0c12; background: linear-gradient(110deg, var(--teal), var(--violet) 55%, var(--pink));
+  }
+</style>
+</head>
+<body>
+<main id="main">
+  <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5ee6d0"/><stop offset=".55" stop-color="#a78bfa"/><stop offset="1" stop-color="#f0a6ca"/>
+      </linearGradient>
+    </defs>
+    <g transform="translate(4 4)"><circle cx="45" cy="45" r="21" fill="none" stroke="url(#g)" stroke-width="16"/>
+    <rect x="61.5" y="52" width="17" height="36" rx="3" fill="url(#g)" transform="rotate(-45 70 70)"/></g>
+  </svg>
+
+  <div class="site"><img id="favicon" alt=""><span id="site">this site</span></div>
+
+  <div class="running">
+    <h1 id="title">That can wait</h1>
+    <p class="sub" id="sub">You're in a focus session.</p>
+    <div class="time" id="time">--:--</div>
+    <p class="sub" id="ends"></p>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <div class="done">
+    <h1>Session complete</h1>
+    <p class="sub">Nice work. The site is open again.</p>
+    <a class="btn" id="open" href="#">Open the site</a>
+  </div>
+
+  <blockquote id="quote"></blockquote>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const site = q.get("site") || "";
+  const url = q.get("url") || (site ? "https://" + site : "");
+  const until = Number(q.get("until")) || 0;
+  const start = Number(q.get("start")) || 0;
+  const name = q.get("name") || "";
+  const p2 = (n) => String(n).padStart(2, "0");
+
+  if (site) {
+    document.getElementById("site").textContent = site;
+    document.getElementById("title").textContent = "That can wait";
+    document.title = site + " is blocked · Quartzo";
+    const icon = document.getElementById("favicon");
+    icon.onload = () => icon.classList.add("ok");
+    icon.onerror = () => icon.remove();
+    icon.src = "https://" + site + "/favicon.ico";
+  } else {
+    document.getElementById("favicon").remove();
+  }
+  if (name) document.getElementById("sub").textContent = "You're focusing on “" + name + "”.";
+  document.getElementById("open").href = url;
+  if (until) {
+    const e = new Date(until);
+    document.getElementById("ends").textContent = "free at " + p2(e.getHours()) + ":" + p2(e.getMinutes());
+  }
+
+  const quotes = [
+    ["Where your attention goes, your life goes.", "proverb"],
+    ["Focus means saying no to a thousand good ideas.", "attributed to Steve Jobs"],
+    ["It is not that we have a short time to live, but that we waste a lot of it.", "Seneca"],
+    ["The secret of getting ahead is getting started.", "attributed to Mark Twain"],
+    ["Do one thing at a time, and do it well.", "proverb"],
+    ["Small steps every day add up to long journeys.", "proverb"],
+  ];
+  const [text, who] = quotes[Math.floor(Math.random() * quotes.length)];
+  const bq = document.getElementById("quote");
+  bq.textContent = "“" + text + "”";
+  const span = document.createElement("span");
+  span.textContent = who;
+  bq.append(span);
+
+  function tick() {
+    const left = until - Date.now();
+    if (!until || left <= 0) {
+      document.getElementById("main").classList.toggle("free", !!until);
+      if (!until) document.getElementById("time").textContent = "";
+      return;
+    }
+    const s = Math.ceil(left / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    document.getElementById("time").textContent = h ? h + ":" + p2(m) + ":" + p2(s % 60) : p2(m) + ":" + p2(s % 60);
+    if (start && until > start) {
+      document.getElementById("bar").style.width = Math.min(100, ((Date.now() - start) / (until - start)) * 100) + "%";
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>
