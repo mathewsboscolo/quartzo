@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -54,5 +56,27 @@ func TestScheduleWindow(t *testing.T) {
 	sat1am := time.Date(2026, 12, 12, 1, 0, 0, 0, loc)
 	if _, en, ok := night.Window(sat1am); !ok || en.Hour() != 2 {
 		t.Errorf("Saturday 01:00 should be in Friday's window, got %v %v", en, ok)
+	}
+}
+
+func TestInvalidConfigFallsBackToDefaults(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, []byte(`{"sites": [`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err == nil {
+		t.Error("an invalid config should be reported")
+	}
+	if len(cfg.Sites) != len(Default().Sites) {
+		t.Errorf("expected the default sites, got %v", cfg.Sites)
+	}
+	kept, _ := filepath.Glob(path + ".invalid-*")
+	if len(kept) != 1 {
+		t.Errorf("the invalid file should be kept aside, found %v", kept)
+	}
+	if _, err := Load(path); err != nil {
+		t.Errorf("the defaults should have been saved, reloading failed: %v", err)
 	}
 }

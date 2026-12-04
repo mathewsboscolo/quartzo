@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -35,11 +36,19 @@ func Load(path string) (Config, error) {
 		return cfg, Save(path, cfg)
 	}
 	if err != nil {
-		return Config{}, err
+		return Default(), fmt.Errorf("reading %s: %w (using defaults)", path, err)
 	}
 	var cfg Config
 	if err := json.Unmarshal(b, &cfg); err != nil {
-		return Config{}, fmt.Errorf("invalid config at %s: %w", path, err)
+		backup := fmt.Sprintf("%s.invalid-%s", path, time.Now().Format("20060102-150405"))
+		if rerr := os.Rename(path, backup); rerr != nil {
+			return Default(), fmt.Errorf("invalid config at %s: %w; could not move it aside: %v (using defaults)", path, err, rerr)
+		}
+		cfg = Default()
+		if serr := Save(path, cfg); serr != nil {
+			return cfg, fmt.Errorf("invalid config at %s: %w; moved to %s; saving defaults: %v", path, err, backup, serr)
+		}
+		return cfg, fmt.Errorf("invalid config at %s: %w; moved to %s and started with defaults", path, err, backup)
 	}
 	if cfg.Sites == nil {
 		cfg.Sites = []string{}

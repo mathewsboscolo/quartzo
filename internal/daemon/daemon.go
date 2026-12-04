@@ -85,7 +85,7 @@ func Run(opts Options) error {
 
 	cfg, err := config.Load(d.configPath())
 	if err != nil {
-		return err
+		log.Printf("config: %v", err)
 	}
 	d.cfg = cfg
 	d.sess, _ = loadState[session](d.sessionPath())
