@@ -49,6 +49,13 @@ type session struct {
 
 func (s session) onBreak(now time.Time) bool { return s.Active && now.Before(s.BreakUntil) }
 
+func (s session) remaining(now time.Time) time.Duration {
+	if !s.Active {
+		return 0
+	}
+	return max(s.EndsAt.Sub(now), 0).Round(time.Second)
+}
+
 type historyEntry struct {
 	ipc.Entry
 	ScheduleKey string `json:"schedule_key,omitempty"`
@@ -389,10 +396,6 @@ func (d *Daemon) status(withHistory bool) ipc.Status {
 	return st
 }
 
-func remaining(s session) string {
-	return time.Until(s.EndsAt).Round(time.Second).String()
-}
-
 func (d *Daemon) confirm(action string, minutes int) (bool, error) {
 	now := time.Now()
 	if d.pending == action {
@@ -420,7 +423,7 @@ func (d *Daemon) handle(req ipc.Request) error {
 
 	case "start":
 		if d.sess.Active {
-			return fmt.Errorf("a session is already active (%s left)", remaining(d.sess))
+			return fmt.Errorf("a session is already active (%s left)", d.sess.remaining(now))
 		}
 		if req.Minutes < 1 || req.Minutes > 24*60 {
 			return errors.New("duration must be between 1 minute and 24 hours")
@@ -450,7 +453,7 @@ func (d *Daemon) handle(req ipc.Request) error {
 		}
 		switch d.sess.Mode {
 		case config.ModeDeep:
-			return fmt.Errorf("deep focus: you cannot stop now, %s left", remaining(d.sess))
+			return fmt.Errorf("deep focus: you cannot stop now, %s left", d.sess.remaining(now))
 		case config.ModeWait:
 			if ok, err := d.confirm("stop", 0); !ok {
 				return err

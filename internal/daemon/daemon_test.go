@@ -151,3 +151,14 @@ func TestCorruptSessionWithoutBackupStartsEmpty(t *testing.T) {
 		t.Errorf("both unreadable files should be kept aside, found %v", kept)
 	}
 }
+
+func TestRemainingIsNeverNegative(t *testing.T) {
+	now := time.Now()
+	s := session{Active: true, EndsAt: now.Add(-time.Minute)}
+	if r := s.remaining(now); r != 0 {
+		t.Errorf("remaining after the end = %v, want 0", r)
+	}
+	if r := (session{EndsAt: now.Add(time.Hour)}).remaining(now); r != 0 {
+		t.Errorf("remaining of an inactive session = %v, want 0", r)
+	}
+}
