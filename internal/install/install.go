@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/mathewsboscolo/quartzo/internal/blocker"
+	"github.com/mathewsboscolo/quartzo/internal/config"
 	"github.com/mathewsboscolo/quartzo/internal/daemon"
 	"github.com/mathewsboscolo/quartzo/internal/ipc"
 )
@@ -69,7 +70,7 @@ func Install() error {
 		}
 	}
 	content := fmt.Sprintf(plist, Label, BinPath, LogPath, LogPath)
-	if err := os.WriteFile(PlistPath, []byte(content), 0o644); err != nil {
+	if err := config.WriteFileAtomic(PlistPath, []byte(content), 0o644); err != nil {
 		return err
 	}
 	_ = exec.Command("launchctl", "bootout", "system/"+Label).Run()
