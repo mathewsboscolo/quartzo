@@ -15,60 +15,58 @@ struct FocusView: View {
 struct SessionSetupView: View {
     @Environment(Store.self) private var store
     @State private var minutes = 25
-    @State private var custom = ""
     @State private var mode: Mode = .normal
     @State private var intent = ""
     private let presets = [15, 25, 50, 90, 180]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
             PageHeader(title: Fmt.greeting(store.now), subtitle: "Time to protect your time.")
 
             Card(padding: 24) {
-                VStack(alignment: .leading, spacing: 20) {
-                    Gem(size: 120, glowing: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 4)
-
+                VStack(spacing: 22) {
                     TextField("What are you focusing on?", text: $intent)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 16))
+                        .font(.system(size: 17, weight: .medium))
                         .multilineTextAlignment(.center)
-                        .padding(14)
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 16)
                         .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border))
                         .onSubmit(start)
 
-                    VStack(alignment: .leading, spacing: 9) {
-                        SectionLabel(text: "Duration")
-                        HStack(spacing: 8) {
-                            ForEach(presets, id: \.self) { m in
-                                Button(Fmt.minutesLabel(m)) {
-                                    minutes = m
-                                    custom = ""
+                    HStack(alignment: .top, spacing: 28) {
+                        DurationDial(minutes: $minutes, now: store.now)
+                            .frame(width: 230)
+
+                        VStack(alignment: .leading, spacing: 18) {
+                            VStack(alignment: .leading, spacing: 9) {
+                                SectionLabel(text: "Duration")
+                                FlowLayout(spacing: 6) {
+                                    ForEach(presets, id: \.self) { m in
+                                        Button(Fmt.minutesLabel(m)) {
+                                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { minutes = m }
+                                        }
+                                        .buttonStyle(ChipStyle(selected: minutes == m))
+                                    }
                                 }
-                                .buttonStyle(ChipStyle(selected: custom.isEmpty && minutes == m))
                             }
-                            TextField("min", text: $custom)
-                                .textFieldStyle(.plain)
-                                .multilineTextAlignment(.center)
-                                .frame(width: 56)
-                                .padding(.vertical, 7)
-                                .overlay(Capsule().strokeBorder(custom.isEmpty ? Theme.border : Theme.violet))
-                                .onChange(of: custom) { _, v in
-                                    if let n = Int(v.filter(\.isNumber)), n > 0 { minutes = min(n, 1440) }
-                                }
+                            VStack(alignment: .leading, spacing: 9) {
+                                SectionLabel(text: "Difficulty")
+                                ModeList(mode: $mode)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    Button(action: start) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "play.fill").font(.system(size: 12))
+                            Text("Start focus")
                         }
                     }
-
-                    VStack(alignment: .leading, spacing: 9) {
-                        SectionLabel(text: "Difficulty")
-                        ModePicker(mode: $mode)
-                    }
-
-                    Button("Start focus · until \(Fmt.hhmm(store.now.addingTimeInterval(Double(minutes) * 60)))", action: start)
-                        .buttonStyle(PrimaryButtonStyle())
-                        .keyboardShortcut(.defaultAction)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
                 }
             }
 
@@ -80,6 +78,106 @@ struct SessionSetupView: View {
         Task {
             if await store.start(minutes: minutes, mode: mode, name: intent.trimmingCharacters(in: .whitespaces)) {
                 intent = ""
+            }
+        }
+    }
+}
+
+struct DurationDial: View {
+    @Binding var minutes: Int
+    let now: Date
+    private let step = 5
+    private let maxMinutes = 240
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.06), lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: max(0.02, min(Double(minutes) / Double(maxMinutes), 1)))
+                    .stroke(Theme.ringGradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: Theme.violet.opacity(0.55), radius: 10)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: minutes)
+                Circle()
+                    .fill(RadialGradient(colors: [Theme.violet.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 100))
+                    .padding(14)
+                VStack(spacing: 2) {
+                    Text(Fmt.clock(Double(minutes) * 60))
+                        .font(.system(size: 44, weight: .thin))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(minutes)))
+                        .animation(.snappy, value: minutes)
+                    Text("ends \(Fmt.hhmm(now.addingTimeInterval(Double(minutes) * 60)))")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .frame(width: 200, height: 200)
+
+            HStack(spacing: 10) {
+                stepButton("minus", enabled: minutes > step) { minutes = max(step, (minutes - 1) / step * step) }
+                Text("\(step) min steps").font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                stepButton("plus", enabled: minutes < maxMinutes) { minutes = min(maxMinutes, (minutes / step + 1) * step) }
+            }
+        }
+    }
+
+    private func stepButton(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { action() }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .bold))
+                .frame(width: 30, height: 30)
+                .background(.white.opacity(0.06), in: Circle())
+                .overlay(Circle().strokeBorder(Theme.border))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .buttonRepeatBehavior(.enabled)
+    }
+}
+
+struct ModeList: View {
+    @Binding var mode: Mode
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(Mode.allCases) { m in
+                let selected = mode == m
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { mode = m }
+                } label: {
+                    HStack(spacing: 12) {
+                        LevelBars(level: m.level)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(m.title).font(.system(size: 13.5, weight: .semibold))
+                            Text(m.detail)
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        ZStack {
+                            Circle().strokeBorder(selected ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Theme.border), lineWidth: 1.5)
+                            if selected { Circle().fill(Theme.gradient).padding(4) }
+                        }
+                        .frame(width: 18, height: 18)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(selected ? Color.white.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(selected ? AnyShapeStyle(Theme.gradient.opacity(0.7)) : AnyShapeStyle(Theme.border))
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }

@@ -228,3 +228,58 @@ struct ItemAvatar: View {
         }
     }
 }
+
+struct SegmentedChips<Value: Hashable>: View {
+    let options: [(value: Value, title: String)]
+    @Binding var selection: Value
+    var expand = false
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.value) { option in
+                let selected = option.value == selection
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = option.value }
+                } label: {
+                    Text(option.title)
+                        .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(selected ? Theme.background : .secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: expand ? .infinity : nil)
+                        .background {
+                            if selected {
+                                Capsule().fill(.white).matchedGeometryEffect(id: "selection", in: ns)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(.black.opacity(0.25), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.border))
+    }
+}
+
+struct GradientBar: View {
+    var progress: Double
+    var tint: Color? = nil
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.08))
+                Capsule()
+                    .fill(tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Theme.gradient))
+                    .frame(width: max(geo.size.width * min(max(progress, 0), 1), 6))
+                    .shadow(color: (tint ?? Theme.violet).opacity(0.5), radius: 4)
+                    .animation(.linear(duration: 0.9), value: progress)
+            }
+        }
+        .frame(height: 6)
+    }
+}

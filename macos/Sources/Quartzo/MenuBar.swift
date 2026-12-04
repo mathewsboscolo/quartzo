@@ -30,8 +30,8 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Gem(size: 18)
-                Text("Quartzo").font(.system(size: 14, weight: .semibold))
+                Gem(size: 20)
+                Text("Quartzo").font(.system(size: 15, weight: .semibold))
                 Spacer()
                 StatusPill().fixedSize()
             }
@@ -65,6 +65,7 @@ struct MenuBarView: View {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
+                .buttonStyle(ChipStyle(selected: true))
                 Menu {
                     if store.serviceOutdated {
                         Button("Update service") { Task { await store.installService() } }
@@ -106,8 +107,8 @@ struct MenuBarView: View {
                 }
             }
             if let start = st.startedAt, let end = st.endsAt {
-                ProgressView(value: min(max(now.timeIntervalSince(start) / max(end.timeIntervalSince(start), 1), 0), 1))
-                    .tint(onBreak ? Theme.amber : Theme.violet)
+                GradientBar(progress: now.timeIntervalSince(start) / max(end.timeIntervalSince(start), 1),
+                            tint: onBreak ? Theme.amber : nil)
             }
             SessionControls()
         }
@@ -116,11 +117,7 @@ struct MenuBarView: View {
     private var quickStart: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel(text: "Quick start")
-            Picker("", selection: $mode) {
-                ForEach(Mode.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            SegmentedChips(options: Mode.allCases.map { ($0, $0.title) }, selection: $mode, expand: true)
             HStack(spacing: 8) {
                 ForEach([25, 50, 90], id: \.self) { m in
                     Button(Fmt.minutesLabel(m)) {

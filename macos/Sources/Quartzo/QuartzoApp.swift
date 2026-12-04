@@ -13,7 +13,7 @@ struct QuartzoApp: App {
                 .frame(minWidth: 860, minHeight: 600)
         }
         .defaultSize(width: 1000, height: 700)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowStyle(.hiddenTitleBar)
 
         MenuBarExtra {
             MenuBarView()
@@ -51,57 +51,105 @@ enum Section: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @Environment(Store.self) private var store
-    @State private var section: Section?
+    @State private var section: Section
 
     init(initial: Section = .focus) {
         _section = State(initialValue: initial)
     }
 
     var body: some View {
-        NavigationSplitView {
-            List(Section.allCases, selection: $section) { s in
-                Label(s.title, systemImage: s.icon).tag(s)
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
-            .safeAreaInset(edge: .top) {
-                HStack(spacing: 10) {
-                    Gem(size: 22)
-                    Text("Quartzo").font(.system(size: 16, weight: .semibold))
-                    Spacer()
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 8)
-            }
-            .safeAreaInset(edge: .bottom) {
-                StatusPill().padding(12)
-            }
-        } detail: {
-            ZStack {
-                AppBackground()
-                ScrollView {
+        HStack(spacing: 0) {
+            Sidebar(section: $section)
+                .frame(width: 216)
+            Rectangle().fill(Theme.border).frame(width: 1)
+            ScrollView {
+                VStack(spacing: 0) {
                     UpdateBanner()
-                        .frame(maxWidth: 760)
-                        .padding(.horizontal, 32)
-                        .padding(.top, store.serviceOutdated ? 20 : 0)
+                        .padding(.top, store.serviceOutdated ? 8 : 0)
                     Group {
-                        switch section ?? .focus {
+                        switch section {
                         case .focus: FocusView()
                         case .blocks: BlockListView()
                         case .schedules: SchedulesView()
                         case .stats: StatsView()
                         }
                     }
-                    .frame(maxWidth: 760)
-                    .padding(.horizontal, 32)
                     .padding(.vertical, 28)
-                    .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: 760)
+                .padding(.horizontal, 36)
+                .padding(.top, 16)
+                .frame(maxWidth: .infinity)
             }
+            .scrollIndicators(.never)
             .overlay(alignment: .bottom) { ToastView() }
-            .overlay { if store.daemonDown { DaemonDownView() } }
         }
+        .background(AppBackground())
+        .ignoresSafeArea()
+        .overlay { if store.daemonDown { DaemonDownView() } }
         .onAppear { NSApp.activate(ignoringOtherApps: true) }
         .task { if Snapshot.directory != nil { await Snapshot.run(store: store) } }
+    }
+}
+
+struct Sidebar: View {
+    @Binding var section: Section
+    @Namespace private var ns
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Gem(size: 24)
+                Text("Quartzo").font(.system(size: 17, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 52)
+            .padding(.bottom, 26)
+
+            VStack(spacing: 4) {
+                ForEach(Section.allCases) { s in
+                    item(s)
+                }
+            }
+            .padding(.horizontal, 12)
+
+            Spacer()
+            StatusPill().padding(14)
+        }
+        .frame(maxHeight: .infinity)
+        .background(.black.opacity(0.22))
+    }
+
+    private func item(_ s: Section) -> some View {
+        let selected = section == s
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { section = s }
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: s.icon)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(selected ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(.secondary))
+                    .frame(width: 20)
+                Text(s.title)
+                    .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? .primary : .secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(.white.opacity(0.07))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Theme.gradient).frame(width: 3, height: 16).offset(x: -1)
+                        }
+                        .matchedGeometryEffect(id: "selection", in: ns)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -189,13 +237,19 @@ struct UpdateBanner: View {
         if store.serviceOutdated {
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.violet)
-                Text("The background service is \(store.status?.version.map { "version \($0)" } ?? "an older version"); this app is \(Service.appVersion).")
-                    .font(.system(size: 12.5))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Quartzo was updated").font(.system(size: 13, weight: .semibold))
+                    Text("Update the background service to finish (asks for your password).")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .help("Service \(store.status?.version ?? "unknown") · app \(Service.appVersion)")
                 Spacer()
                 Button(store.serviceBusy ? "Updating…" : "Update service") {
                     Task { await store.installService() }
                 }
                 .disabled(store.serviceBusy)
+                .buttonStyle(ChipStyle(selected: true))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

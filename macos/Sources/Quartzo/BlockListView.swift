@@ -6,6 +6,7 @@ struct BlockListView: View {
         case sites, apps
         var id: String { rawValue }
         var title: String { self == .sites ? "Sites" : "Apps" }
+        func title(count: Int) -> String { count > 0 ? "\(title) · \(count)" : title }
         var request: String { self == .sites ? "site" : "app" }
     }
 
@@ -21,12 +22,10 @@ struct BlockListView: View {
         let items = kind == .sites ? (store.status?.siteList ?? []) : (store.status?.appList ?? [])
         VStack(alignment: .leading, spacing: 16) {
             PageHeader(title: "Block list", subtitle: "What stays out while you focus.") {
-                Picker("", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 170)
+                SegmentedChips(options: [
+                    (Kind.sites, Kind.sites.title(count: store.status?.siteList.count ?? 0)),
+                    (Kind.apps, Kind.apps.title(count: store.status?.appList.count ?? 0)),
+                ], selection: $kind)
             }
 
             Card {
@@ -61,16 +60,22 @@ struct BlockListView: View {
                         }
                     }
 
-                    VStack(spacing: 2) {
-                        if items.isEmpty {
-                            Text(kind == .sites ? "No sites on the list." : "No apps on the list.")
-                                .foregroundStyle(.tertiary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 30)
+                    if items.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: kind == .sites ? "globe" : "app.dashed")
+                                .font(.system(size: 26, weight: .light))
+                                .foregroundStyle(Theme.gradient)
+                            Text(kind == .sites ? "No sites on the list yet." : "No apps on the list yet.")
+                                .foregroundStyle(.secondary)
                         }
-                        ForEach(items, id: \.self) { item in
-                            BlockRow(item: item, isApp: kind == .apps, locked: store.isLocked) {
-                                store.act(Request(cmd: "remove", kind: kind.request, value: item))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 34)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(items, id: \.self) { item in
+                                BlockRow(item: item, isApp: kind == .apps, locked: store.isLocked) {
+                                    store.act(Request(cmd: "remove", kind: kind.request, value: item))
+                                }
                             }
                         }
                     }
@@ -147,7 +152,8 @@ struct BlockRow: View {
             }
         }
         .padding(8)
-        .background(hover ? Color.white.opacity(0.035) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.white.opacity(hover ? 0.06 : 0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border))
         .onHover { hover = $0 }
     }
 }
