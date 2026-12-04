@@ -81,6 +81,10 @@ make install-app            # builds Quartzo.app, copies it to /Applications and
 make dmg VERSION=1.2.3      # universal app in build/Quartzo-1.2.3.dmg
 ```
 
+Without `VERSION`, builds are versioned `dev-<commit>`, plus a timestamp when
+the tree has uncommitted changes, so the app offers to update the service
+after every local change. Numbered versions are left to releases.
+
 ### Releases
 
 Every push to `main` runs the tests, builds a universal `.dmg` and publishes

@@ -1,6 +1,10 @@
 .PHONY: build app dmg test install install-app uninstall clean
 
-VERSION ?= dev
+ifeq ($(origin VERSION), undefined)
+GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null)
+GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | head -n 1)
+VERSION := dev-$(or $(GIT_SHA),local)$(if $(GIT_DIRTY),-$(shell date +%Y%m%d%H%M%S))
+endif
 
 build:
 	go build -ldflags "-X github.com/mathewsboscolo/quartzo/internal/version.Version=$(VERSION)" -o quartzo ./cmd/quartzo

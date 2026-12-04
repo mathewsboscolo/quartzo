@@ -53,7 +53,11 @@ lipo -create $SWIFT_BINS -output "$APP/Contents/MacOS/Quartzo"
 lipo -create $GO_BINS -output "$APP/Contents/Helpers/quartzo"
 cp Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
-plutil -replace CFBundleVersion -string "$(echo "$VERSION" | tr -cd '0-9.' | sed 's/^$/0/')" "$APP/Contents/Info.plist"
+case "$VERSION" in
+*[!0-9.]* | "") BUNDLE_VERSION=0 ;;
+*) BUNDLE_VERSION=$VERSION ;;
+esac
+plutil -replace CFBundleVersion -string "$BUNDLE_VERSION" "$APP/Contents/Info.plist"
 cp "$TMP/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/* "$APP/Contents/Resources/"
 
