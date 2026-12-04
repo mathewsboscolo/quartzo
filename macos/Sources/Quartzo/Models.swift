@@ -76,6 +76,7 @@ struct Status: Decodable {
     var schedules: [Schedule]?
     var lastBlocked: String?
     var lastBlockedAt: Date?
+    var blockSeq: UInt64?
     var history: [Entry]?
 
     var sessionMode: Mode { Mode(rawValue: mode ?? "") ?? .normal }

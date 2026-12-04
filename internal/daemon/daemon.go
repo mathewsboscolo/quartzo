@@ -73,6 +73,7 @@ type Daemon struct {
 	history       []historyEntry
 	lastBlocked   string
 	lastBlockedAt time.Time
+	blockSeq      uint64
 	browsersReset bool
 	lastProcErr   string
 
@@ -170,8 +171,9 @@ func (d *Daemon) enforce() {
 	}
 	if len(hits) > 0 {
 		log.Printf("blocked apps: %v", hits)
-		d.lastBlocked = hits[0]
+		d.lastBlocked = hits[len(hits)-1]
 		d.lastBlockedAt = now
+		d.blockSeq += uint64(len(hits))
 		d.sess.Blocks += len(hits)
 		d.saveSession()
 	}
@@ -396,6 +398,7 @@ func (d *Daemon) status(withHistory bool) ipc.Status {
 		Schedules:     slices.Clone(d.cfg.Schedules),
 		LastBlocked:   d.lastBlocked,
 		LastBlockedAt: d.lastBlockedAt,
+		BlockSeq:      d.blockSeq,
 	}
 	if d.pending != "" {
 		st.Pending = d.pending

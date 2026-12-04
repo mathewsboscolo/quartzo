@@ -19,7 +19,7 @@ final class Store {
     var serviceBusy = false
     let installedApps = AppCatalog.installedApps()
 
-    @ObservationIgnored private var lastSeenBlock: Date?
+    @ObservationIgnored private var lastSeenBlockSeq: UInt64?
     @ObservationIgnored private var wasActive = false
     @ObservationIgnored private let shield = ShieldController()
     @ObservationIgnored private let browserGuard = BrowserGuard()
@@ -72,11 +72,11 @@ final class Store {
         }
         wasActive = st.active
 
-        let blockedAt = st.lastBlockedAt ?? .distantPast
-        if let seen = lastSeenBlock, blockedAt > seen, st.active {
+        let seq = st.blockSeq ?? 0
+        if let seen = lastSeenBlockSeq, seq != seen, seq > 0, st.active {
             shield.show(app: st.lastBlocked ?? "This app", store: self)
         }
-        lastSeenBlock = max(blockedAt, lastSeenBlock ?? blockedAt)
+        lastSeenBlockSeq = seq
     }
 
     func show(_ message: String, isError: Bool = false) {

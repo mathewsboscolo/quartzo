@@ -58,6 +58,7 @@ type Status struct {
 
 	LastBlocked   string    `json:"last_blocked,omitempty"`
 	LastBlockedAt time.Time `json:"last_blocked_at,omitzero"`
+	BlockSeq      uint64    `json:"block_seq,omitempty"`
 
 	History []Entry `json:"history,omitempty"`
 }
