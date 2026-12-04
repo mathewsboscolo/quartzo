@@ -80,3 +80,22 @@ func TestInvalidConfigFallsBackToDefaults(t *testing.T) {
 		t.Errorf("the defaults should have been saved, reloading failed: %v", err)
 	}
 }
+
+func TestWindowUsesWallClockOnDSTDays(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tzdata:", err)
+	}
+	morning := Schedule{Name: "Morning", Days: []int{0}, Start: "09:00", End: "10:00", Mode: ModeNormal, Enabled: true}
+	for _, day := range []int{8, 1} {
+		month := time.March
+		if day == 1 {
+			month = time.November
+		}
+		now := time.Date(2026, month, day, 9, 30, 0, 0, loc)
+		st, en, ok := morning.Window(now)
+		if !ok || st.Hour() != 9 || st.Minute() != 0 || en.Hour() != 10 {
+			t.Errorf("%s: got %v – %v ok=%v, want 09:00 – 10:00", now.Format("Jan 2"), st, en, ok)
+		}
+	}
+}

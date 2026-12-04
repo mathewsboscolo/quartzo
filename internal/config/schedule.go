@@ -113,12 +113,13 @@ func (s Schedule) Window(now time.Time) (start, end time.Time, ok bool) {
 		if !slices.Contains(s.Days, int(day.Weekday())) {
 			continue
 		}
-		base := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, now.Location())
-		st := base.Add(time.Duration(sm) * time.Minute)
-		en := base.Add(time.Duration(em) * time.Minute)
+		y, m, dd := day.Date()
+		st := time.Date(y, m, dd, sm/60, sm%60, 0, 0, now.Location())
+		endDay := dd
 		if em <= sm {
-			en = en.AddDate(0, 0, 1)
+			endDay++
 		}
+		en := time.Date(y, m, endDay, em/60, em%60, 0, 0, now.Location())
 		if !now.Before(st) && now.Before(en) {
 			return st, en, true
 		}
