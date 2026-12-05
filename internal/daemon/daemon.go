@@ -448,7 +448,11 @@ func (d *Daemon) handle(req ipc.Request) error {
 		if d.sess.Active {
 			return fmt.Errorf("a session is already active (%s left)", d.sess.remaining(now))
 		}
-		if req.Minutes < 1 || req.Minutes > 24*60 {
+		endsAt := now.Add(time.Duration(req.Minutes) * time.Minute)
+		if !req.Until.IsZero() {
+			endsAt = req.Until
+		}
+		if d := endsAt.Sub(now); d < 30*time.Second || d > 24*time.Hour {
 			return errors.New("duration must be between 1 minute and 24 hours")
 		}
 		mode, err := config.NormalizeMode(req.Mode)
@@ -463,11 +467,11 @@ func (d *Daemon) handle(req ipc.Request) error {
 			Mode:      mode,
 			Name:      strings.TrimSpace(req.Name),
 			StartedAt: now,
-			EndsAt:    now.Add(time.Duration(req.Minutes) * time.Minute),
+			EndsAt:    endsAt,
 		}
 		d.pending = ""
 		d.saveSession()
-		log.Printf("session started: %d min, mode %s", req.Minutes, mode)
+		log.Printf("session started until %s, mode %s", endsAt.Format("15:04:05"), mode)
 		return nil
 
 	case "stop":
@@ -478,6 +482,9 @@ func (d *Daemon) handle(req ipc.Request) error {
 		case config.ModeDeep:
 			return fmt.Errorf("deep focus: you cannot stop now, %s left", d.sess.remaining(now))
 		case config.ModeWait:
+			if req.Remote {
+				break
+			}
 			if ok, err := d.confirm("stop", 0); !ok {
 				return err
 			}

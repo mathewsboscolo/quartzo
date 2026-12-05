@@ -30,6 +30,8 @@ type Request struct {
 	Kind     string           `json:"kind,omitempty"`
 	Value    string           `json:"value,omitempty"`
 	Schedule *config.Schedule `json:"schedule,omitempty"`
+	Until    time.Time        `json:"until,omitzero"`
+	Remote   bool             `json:"remote,omitempty"`
 }
 
 var WaitDelay = 15 * time.Second

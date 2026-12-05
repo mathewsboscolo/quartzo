@@ -177,3 +177,24 @@ func TestAppRunningMatchesOnlyTheAppExecutable(t *testing.T) {
 		}
 	}
 }
+
+func TestStartUntilAndRemoteStop(t *testing.T) {
+	d := newTestDaemon(t)
+	until := time.Now().Add(42 * time.Minute).Truncate(time.Second)
+	must(t, d.handle(ipc.Request{Cmd: "start", Mode: "wait", Until: until}))
+	if !d.sess.EndsAt.Equal(until) {
+		t.Fatalf("EndsAt = %v, want %v", d.sess.EndsAt, until)
+	}
+	must(t, d.handle(ipc.Request{Cmd: "stop", Remote: true}))
+	if d.sess.Active {
+		t.Error("a remote stop should end a wait-mode session without the local wait")
+	}
+
+	must(t, d.handle(ipc.Request{Cmd: "start", Mode: "deep", Minutes: 10}))
+	if err := d.handle(ipc.Request{Cmd: "stop", Remote: true}); err == nil || !d.sess.Active {
+		t.Error("a remote stop must not end deep focus")
+	}
+	if err := (newTestDaemon(t)).handle(ipc.Request{Cmd: "start", Until: time.Now().Add(-time.Minute)}); err == nil {
+		t.Error("an end time in the past should be rejected")
+	}
+}
