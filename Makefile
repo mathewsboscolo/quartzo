@@ -1,4 +1,4 @@
-.PHONY: build app dmg test install install-app uninstall clean
+.PHONY: build app dmg test test-swift ios ios-typecheck install install-app uninstall clean
 
 ifeq ($(origin VERSION), undefined)
 GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null)
@@ -19,6 +19,17 @@ dmg:
 test:
 	go vet ./... && go test ./...
 
+test-swift:
+	./shared/scripts/checks.sh
+
+ios:
+	@test -n "$(QUARTZO_TEAM_ID)" || { echo "set QUARTZO_TEAM_ID to your Apple Developer team ID"; exit 1; }
+	cd ios && QUARTZO_TEAM_ID=$(QUARTZO_TEAM_ID) xcodegen generate
+	open ios/Quartzo.xcodeproj
+
+ios-typecheck:
+	./ios/scripts/typecheck.sh
+
 install-app: app
 	rm -rf /Applications/Quartzo.app
 	cp -R build/Quartzo.app /Applications/
@@ -32,4 +43,4 @@ uninstall:
 	rm -rf /Applications/Quartzo.app
 
 clean:
-	rm -rf quartzo build macos/.build
+	rm -rf quartzo build macos/.build ios/Quartzo.xcodeproj

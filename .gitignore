@@ -3,6 +3,9 @@
 *.dmg
 
 /macos/.build/
+/ios/Quartzo.xcodeproj/
+/ios/*/Info.plist
+/ios/*/*.entitlements
 /macos/.swiftpm/
 xcuserdata/
 DerivedData/

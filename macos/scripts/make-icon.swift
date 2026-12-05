@@ -1,7 +1,7 @@
 import AppKit
 
-let out = URL(fileURLWithPath: CommandLine.arguments[1])
-try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+let fullBleed = CommandLine.arguments[1] == "--ios"
+let out = URL(fileURLWithPath: CommandLine.arguments[fullBleed ? 2 : 1])
 
 func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: r, green: g, blue: b, alpha: a)
@@ -11,15 +11,18 @@ func render(_ px: Int) -> Data {
     let s = CGFloat(px)
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                        space: cs, bitmapInfo: (fullBleed ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)!
     ctx.translateBy(x: 0, y: s)
     ctx.scaleBy(x: 1, y: -1)
 
-    let inset = s * 0.1
+    let inset = fullBleed ? 0 : s * 0.1
     let tile = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
-    let tilePath = CGPath(roundedRect: tile, cornerWidth: tile.width * 0.225, cornerHeight: tile.width * 0.225, transform: nil)
+    let corner = fullBleed ? 0 : tile.width * 0.225
+    let tilePath = CGPath(roundedRect: tile, cornerWidth: corner, cornerHeight: corner, transform: nil)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: s * 0.01), blur: s * 0.03, color: color(0, 0, 0, 0.45))
+    if !fullBleed {
+        ctx.setShadow(offset: CGSize(width: 0, height: s * 0.01), blur: s * 0.03, color: color(0, 0, 0, 0.45))
+    }
     ctx.addPath(tilePath)
     ctx.setFillColor(color(0.043, 0.047, 0.071))
     ctx.fillPath()
@@ -64,6 +67,12 @@ func render(_ px: Int) -> Data {
     return rep.representation(using: .png, properties: [:])!
 }
 
+if fullBleed {
+    try render(1024).write(to: out)
+    exit(0)
+}
+
+try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 for size in [16, 32, 128, 256, 512] {
     try render(size).write(to: out.appendingPathComponent("icon_\(size)x\(size).png"))
     try render(size * 2).write(to: out.appendingPathComponent("icon_\(size)x\(size)@2x.png"))

@@ -13,5 +13,9 @@ jobs:
           go-version-file: go.mod
       - name: Test
         run: make test
+      - name: Sync checks
+        run: make test-swift
+      - name: Typecheck iOS
+        run: make ios-typecheck
       - name: Build app
         run: make app
