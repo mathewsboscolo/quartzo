@@ -55,6 +55,11 @@ struct MenuBarView: View {
 
             Divider()
 
+            Label(store.syncState.label, systemImage: "icloud")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
             HStack {
                 Toggle("Open at login", isOn: $openAtLogin)
                     .toggleStyle(.checkbox)

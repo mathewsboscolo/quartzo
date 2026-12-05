@@ -18,6 +18,7 @@ jobs:
     env:
       VERSION: 0.2.${{ github.run_number }}
       HAS_SIGNING: ${{ secrets.MACOS_CERT_P12 != '' }}
+      HAS_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +46,16 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
           echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Enable iCloud sync
+        if: env.HAS_SIGNING == 'true' && env.HAS_PROFILE == 'true'
+        env:
+          MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          echo "$MACOS_PROVISIONING_PROFILE" | base64 --decode > "$RUNNER_TEMP/Quartzo.provisionprofile"
+          echo "PROVISIONING_PROFILE=$RUNNER_TEMP/Quartzo.provisionprofile" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
 
       - name: Build dmg
         run: make dmg VERSION="$VERSION"

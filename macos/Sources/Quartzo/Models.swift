@@ -40,6 +40,8 @@ struct Request: Encodable {
     var kind: String?
     var value: String?
     var schedule: Schedule?
+    var until: String?
+    var remote: Bool?
 }
 
 struct Schedule: Codable, Hashable, Identifiable {

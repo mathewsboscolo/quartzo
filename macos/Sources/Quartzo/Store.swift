@@ -23,8 +23,11 @@ final class Store {
     @ObservationIgnored private var wasActive = false
     @ObservationIgnored private let shield = ShieldController()
     @ObservationIgnored private let browserGuard = BrowserGuard()
+    @ObservationIgnored private let sync = SyncBridge()
+    var syncState: SyncBridge.State = .waiting
 
     init() {
+        syncState = sync.state
         browserGuard.onDenied = { [weak self] message in self?.show(message, isError: true) }
         Task { await self.run() }
     }
@@ -36,6 +39,10 @@ final class Store {
             now = Date()
             await send(Request(cmd: "status"), quiet: true)
             browserGuard.tick(status: status, now: now)
+            if tick % 10 == 0 {
+                await sync.tick(store: self)
+                syncState = sync.state
+            }
             tick += 1
             if tick % 60 == 0 { await loadHistory() }
             try? await Task.sleep(for: .seconds(1))

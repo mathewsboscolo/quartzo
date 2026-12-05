@@ -31,7 +31,7 @@ go_arch() { [ "$1" = x86_64 ] && echo amd64 || echo "$1"; }
 SWIFT_BINS="" GO_BINS=""
 for arch in $ARCHS; do
 	echo "→ app ($CONFIG, $arch)"
-	swiftc $SWIFT_FLAGS $OVERLAY -target "$arch-apple-macos14.0" Sources/Quartzo/*.swift -o "$TMP/app-$arch"
+	swiftc $SWIFT_FLAGS $OVERLAY -target "$arch-apple-macos14.0" Sources/Quartzo/*.swift ../shared/QuartzoKit/*.swift -o "$TMP/app-$arch"
 	SWIFT_BINS="$SWIFT_BINS $TMP/app-$arch"
 
 	echo "→ daemon ($arch)"
@@ -64,7 +64,23 @@ cp Resources/* "$APP/Contents/Resources/"
 echo "→ signing ($( [ "$SIGN_IDENTITY" = - ] && echo ad-hoc || echo "$SIGN_IDENTITY"))"
 SIGN_FLAGS="--force --sign $SIGN_IDENTITY"
 [ "$SIGN_IDENTITY" != - ] && SIGN_FLAGS="$SIGN_FLAGS --options runtime --timestamp"
+ENTITLEMENTS=Quartzo.entitlements
+if [ -n "${PROVISIONING_PROFILE:-}" ]; then
+	if [ "$SIGN_IDENTITY" = - ] || [ -z "${TEAM_ID:-}" ]; then
+		echo "PROVISIONING_PROFILE needs SIGN_IDENTITY and TEAM_ID" >&2
+		exit 1
+	fi
+	echo "→ iCloud sync enabled (team $TEAM_ID, ${ICLOUD_ENV:-Production})"
+	cp "$PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
+	ENTITLEMENTS="$TMP/Quartzo.entitlements"
+	cp Quartzo.entitlements "$ENTITLEMENTS"
+	plutil -insert com.apple.application-identifier -string "$TEAM_ID.com.quartzo.app" "$ENTITLEMENTS"
+	plutil -insert com.apple.developer.team-identifier -string "$TEAM_ID" "$ENTITLEMENTS"
+	plutil -insert com.apple.developer.icloud-container-identifiers -json '["iCloud.com.quartzo"]' "$ENTITLEMENTS"
+	plutil -insert com.apple.developer.icloud-services -json '["CloudKit"]' "$ENTITLEMENTS"
+	plutil -insert com.apple.developer.icloud-container-environment -string "${ICLOUD_ENV:-Production}" "$ENTITLEMENTS"
+fi
 codesign $SIGN_FLAGS "$APP/Contents/Helpers/quartzo"
-codesign $SIGN_FLAGS --entitlements Quartzo.entitlements "$APP"
+codesign $SIGN_FLAGS --entitlements "$ENTITLEMENTS" "$APP"
 
 echo "✓ $APP"
