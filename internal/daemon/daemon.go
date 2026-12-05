@@ -30,6 +30,7 @@ type Options struct {
 	HostsPath     string
 	FlushDNS      bool
 	ResetBrowsers bool
+	RelaunchApp   bool
 	Tick          time.Duration
 }
 
@@ -76,6 +77,7 @@ type Daemon struct {
 	blockSeq      uint64
 	browsersReset bool
 	lastProcErr   string
+	relaunch      relauncher
 
 	pending        string
 	pendingAt      time.Time
@@ -162,6 +164,9 @@ func (d *Daemon) enforce() {
 		sites, apps = d.cfg.Sites, d.cfg.Apps
 	}
 	d.applyHosts(sites)
+	if d.sess.Active && d.opts.RelaunchApp {
+		d.relaunch.tick(now)
+	}
 	hits, err := d.killer.Run(apps)
 	if msg := errString(err); msg != d.lastProcErr {
 		d.lastProcErr = msg

@@ -54,6 +54,7 @@ func runDaemon(args []string) error {
 	stateDir := fs.String("state-dir", daemon.DefaultStateDir, "where to store config and session")
 	hosts := fs.String("hosts", "/etc/hosts", "hosts file to manage")
 	noFlush := fs.Bool("no-flush", false, "do not flush the DNS cache or reset browser connections")
+	relaunch := fs.Bool("relaunch-app", true, "reopen Quartzo.app if it is closed during a session")
 	_ = fs.Parse(args)
 	return daemon.Run(daemon.Options{
 		SocketPath:    *socket,
@@ -61,5 +62,6 @@ func runDaemon(args []string) error {
 		HostsPath:     *hosts,
 		FlushDNS:      !*noFlush,
 		ResetBrowsers: !*noFlush,
+		RelaunchApp:   *relaunch,
 	})
 }

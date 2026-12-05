@@ -3,7 +3,8 @@ import SwiftUI
 
 @main
 struct QuartzoApp: App {
-    @State private var store = Store()
+    @NSApplicationDelegateAdaptor private var quitGuard: QuitGuard
+    private var store: Store { quitGuard.store }
 
     var body: some Scene {
         Window("Quartzo", id: "main") {

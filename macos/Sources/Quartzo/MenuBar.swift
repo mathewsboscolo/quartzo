@@ -73,7 +73,10 @@ struct MenuBarView: View {
                     Button("Uninstall service…") { Task { await store.uninstallService() } }
                         .disabled(store.daemonDown || store.isLocked)
                     Divider()
-                    Button("Quit Quartzo") { NSApp.terminate(nil) }
+                    Button(store.status?.active == true ? "Quit Quartzo (after the session)" : "Quit Quartzo") {
+                        NSApp.terminate(nil)
+                    }
+                    .disabled(store.status?.active == true)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }

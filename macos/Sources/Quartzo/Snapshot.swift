@@ -19,6 +19,7 @@ enum Snapshot {
                to: dir.appendingPathComponent("menubar.png"))
         render(ShieldView(app: "Calculator") {}, size: CGSize(width: 460, height: 540), store: store,
                to: dir.appendingPathComponent("shield.png"))
+        (NSApp.delegate as? QuitGuard)?.allowQuit = true
         NSApp.terminate(nil)
     }
 

@@ -44,6 +44,9 @@ sites and closes distracting apps until the time is up.
 - **Wait mode**: the first request to pause or stop only arms the action; it
   only happens if confirmed after 15 s. The daemon enforces this, so it
   applies to the window and the menu bar alike.
+- **Staying open**: Quartzo.app refuses to quit during a session (shutting
+  down or logging out still works), and if it is force quit, the daemon
+  opens it again within seconds.
 - **Deep focus**: you cannot stop, pause, remove blocks, change the running
   schedule or uninstall until the time is up. The session is saved to disk,
   so rebooting the Mac or killing the daemon doesn't help.
@@ -102,7 +105,7 @@ You can run the daemon without root, pointing it at test files, and point
 a debug build of the app at it with `QUARTZO_SOCKET`:
 
 ```sh
-go run ./cmd/quartzo daemon --socket /tmp/qz.sock --state-dir /tmp/qz --hosts /tmp/qz-hosts --no-flush
+go run ./cmd/quartzo daemon --socket /tmp/qz.sock --state-dir /tmp/qz --hosts /tmp/qz-hosts --no-flush --relaunch-app=false
 CONFIG=debug make app
 QUARTZO_SOCKET=/tmp/qz.sock build/Quartzo.app/Contents/MacOS/Quartzo
 ```

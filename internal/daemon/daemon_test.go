@@ -162,3 +162,18 @@ func TestRemainingIsNeverNegative(t *testing.T) {
 		t.Errorf("remaining of an inactive session = %v, want 0", r)
 	}
 }
+
+func TestAppRunningMatchesOnlyTheAppExecutable(t *testing.T) {
+	cases := map[string]bool{
+		"/Applications/Quartzo.app/Contents/MacOS/Quartzo":               true,
+		"/Users/me/Dev/quartzo/build/Quartzo.app/Contents/MacOS/Quartzo": true,
+		"/Applications/Quartzo.app/Contents/Helpers/quartzo":             false,
+		"/Library/PrivilegedHelperTools/com.quartzo.daemon":              false,
+		"/Applications/Quartzo Helper.app/Contents/MacOS/Quartzo Helper": false,
+	}
+	for path, want := range cases {
+		if got := appRunning([]blocker.Proc{{PID: 10, Path: path}}); got != want {
+			t.Errorf("appRunning(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
